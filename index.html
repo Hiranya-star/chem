@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Virtual Chemistry Lab - Hand Tracking</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #0b1120;
+      color: #f8fafc;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+
+    canvas#labCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* Panel Panduan Atas */
+    #header-panel {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 12px;
+      padding: 14px 18px;
+      max-width: 340px;
+      backdrop-filter: blur(8px);
+      z-index: 10;
+    }
+    #header-panel h2 {
+      font-size: 16px;
+      color: #38bdf8;
+      margin-bottom: 6px;
+    }
+    #header-panel p {
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+    .recipe-list {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(148, 163, 184, 0.2);
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .recipe-list span { color: #34d399; font-weight: bold; }
+
+    /* Kartu Info Molekul (Muncul saat reaksi berhasil) */
+    #molecule-card {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(16, 185, 129, 0.15);
+      border: 2px solid #10b981;
+      border-radius: 14px;
+      padding: 16px 24px;
+      max-width: 480px;
+      width: 90%;
+      backdrop-filter: blur(10px);
+      text-align: center;
+      display: none;
+      z-index: 15;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    }
+    #molecule-card h3 {
+      color: #34d399;
+      font-size: 20px;
+      margin-bottom: 4px;
+    }
+    #molecule-card p {
+      font-size: 13.5px;
+      color: #e2e8f0;
+      line-height: 1.5;
+    }
+
+    /* Tombol Kontrol */
+    #controls {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      z-index: 10;
+      display: flex;
+      gap: 10px;
+    }
+    button {
+      background: #0284c7;
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 13px;
+      transition: background 0.2s;
+    }
+    button:hover { background: #0369a1; }
+
+    /* Preview Webcam Mini */
+    #cam-box {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      width: 180px;
+      height: 135px;
+      border-radius: 10px;
+      border: 2px solid #38bdf8;
+      overflow: hidden;
+      background: #000;
+      z-index: 10;
+    }
+    #webcam {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+    #loading-text {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 11px;
+      color: #38bdf8;
+      text-align: center;
+    }
+  </style>
+
+  <!-- MediaPipe Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+<body>
+
+  <div id="header-panel">
+    <h2>🧪 Virtual Chemistry Lab</h2>
+    <p>Arahkan telunjuk & jempol ke atom, lalu <b>cubit (rapatkan jari)</b> untuk mengambil dan menggabungkannya.</p>
+    <div class="recipe-list">
+      <b>Target Reaksi:</b><br>
+      • <span>H₂O (Air)</span> = 2 Atom H + 1 Atom O<br>
+      • <span>CO₂ (Karbon Dioksida)</span> = 1 Atom C + 2 Atom O<br>
+      • <span>O₂ (Oksigen)</span> = 2 Atom O
+    </div>
+  </div>
+
+  <div id="controls">
+    <button onclick="resetAtoms()">🔄 Reset Atom</button>
+  </div>
+
+  <div id="molecule-card">
+    <h3 id="mol-title">Molekul Terbentuk!</h3>
+    <p id="mol-desc">Deskripsi ilmiah molekul.</p>
+  </div>
+
+  <div id="cam-box">
+    <div id="loading-text">Memuat Kamera & AI...</div>
+    <video id="webcam" autoplay playsinline></video>
+  </div>
+
+  <canvas id="labCanvas"></canvas>
+
+  <script>
+    const canvas = document.getElementById('labCanvas');
+    const ctx = canvas.getContext('2d');
+    const molCard = document.getElementById('molecule-card');
+    const molTitle = document.getElementById('mol-title');
+    const molDesc = document.getElementById('mol-desc');
+
+    let width = canvas.width = window.innerWidth;
+    let height = canvas.height = window.innerHeight;
+
+    window.addEventListener('resize', () => {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    });
+
+    // Data Konfigurasi Atom
+    const ATOM_TYPES = {
+      H: { symbol: 'H', name: 'Hidrogen', radius: 32, color: '#38bdf8', textColor: '#0f172a' },
+      O: { symbol: 'O', name: 'Oksigen', radius: 42, color: '#f43f5e', textColor: '#ffffff' },
+      C: { symbol: 'C', name: 'Karbon', radius: 46, color: '#94a3b8', textColor: '#0f172a' }
+    };
+
+    // Database Edukasi Molekul
+    const MOLECULES_INFO = {
+      H2O: {
+        title: '💧 H₂O — Molekul Air (Dihidrogen Monoksida)',
+        desc: 'Terbentuk dari ikatan kovalen antara 2 atom Hidrogen dan 1 atom Oksigen dengan sudut ikatan 104,5°. Bersifat polar dan menjadi pelarut universal bagi kehidupan di Bumi.'
+      },
+      CO2: {
+        title: '🌫️ CO₂ — Karbon Dioksida',
+        desc: 'Terbentuk dari 1 atom Karbon yang berikatan rangkap dengan 2 atom Oksigen secara linear. Gas ini dibutuhkan tumbuhan untuk fotosintesis dan berperan dalam efek rumah kaca.'
+      },
+      O2: {
+        title: '🌬️ O₂ — Gas Oksigen (Dioksigen)',
+        desc: 'Ikatan kovalen rangkap dua antara 2 atom Oksigen. Menyusun sekitar 21% atmosfer Bumi dan esensial untuk respirasi seluler makhluk hidup.'
+      }
+    };
+
+    let atoms = [];
+    let particles = [];
+    let handCursor = { x: -100, y: -100, isPinching: false, active: false };
+    let grabbedAtom = null;
+
+    // Inisialisasi Posisi Awal Atom
+    function resetAtoms() {
+      molCard.style.display = 'none';
+      grabbedAtom = null;
+      const cx = width / 2;
+      const cy = height / 2;
+
+      atoms = [
+        { id: 1, type: 'H', x: cx - 220, y: cy - 100, vx: 0, vy: 0, bonded: false },
+        { id: 2, type: 'H', x: cx - 220, y: cy + 100, vx: 0, vy: 0, bonded: false },
+        { id: 3, type: 'O', x: cx + 220, y: cy - 110, vx: 0, vy: 0, bonded: false },
+        { id: 4, type: 'O', x: cx + 220, y: cy + 110, vx: 0, vy: 0, bonded: false },
+        { id: 5, type: 'C', x: cx, y: cy + 160, vx: 0, vy: 0, bonded: false }
+      ];
+    }
+    resetAtoms();
+
+    // Efek Partikel Kilatan Reaksi
+    function createExplosion(x, y, color) {
+      for (let i = 0; i < 35; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 6 + 2;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          alpha: 1,
+          color
+        });
+      }
+    }
+
+    // Cek Apakah Ada Reaksi Kimia di Dekat Atom yang Dipegang
+    function checkChemicalReaction() {
+      const freeAtoms = atoms.filter(a => !a.bonded);
+      const bondDistance = 95;
+
+      // 1. Cek Reaksi H2O (2 H + 1 O berdekatan)
+      const oxygens = freeAtoms.filter(a => a.type === 'O');
+      const hydrogens = freeAtoms.filter(a => a.type === 'H');
+
+      for (let o of oxygens) {
+        const nearbyH = hydrogens.filter(h => Math.hypot(h.x - o.x, h.y - o.y) < bondDistance);
+        if (nearbyH.length >= 2) {
+          const h1 = nearbyH[0];
+          const h2 = nearbyH[1];
+          
+          // Kunci posisi membentuk sudut molekul air (104.5 derajat)
+          o.bonded = h1.bonded = h2.bonded = true;
+          h1.x = o.x - 52; h1.y = o.y + 38;
+          h2.x = o.x + 52; h2.y = o.y + 38;
+          grabbedAtom = null;
+
+          createExplosion(o.x, o.y, '#38bdf8');
+          showMoleculeInfo('H2O');
+          return;
+        }
+      }
+
+      // 2. Cek Reaksi CO2 (1 C + 2 O berdekatan)
+      const carbons = freeAtoms.filter(a => a.type === 'C');
+      for (let c of carbons) {
+        const nearbyO = oxygens.filter(o => Math.hypot(o.x - c.x, o.y - c.y) < bondDistance);
+        if (nearbyO.length >= 2) {
+          const o1 = nearbyO[0];
+          const o2 = nearbyO[1];
+
+          // Kunci posisi linear O = C = O
+          c.bonded = o1.bonded = o2.bonded = true;
+          o1.x = c.x - 68; o1.y = c.y;
+          o2.x = c.x + 68; o2.y = c.y;
+          grabbedAtom = null;
+
+          createExplosion(c.x, c.y, '#34d399');
+          showMoleculeInfo('CO2');
+          return;
+        }
+      }
+
+      // 3. Cek Reaksi O2 (2 O berdekatan tanpa C/H cukup)
+      if (oxygens.length >= 2) {
+        const distO = Math.hypot(oxygens[0].x - oxygens[1].x, oxygens[0].y - oxygens[1].y);
+        if (distO < 75) {
+          const o1 = oxygens[0];
+          const o2 = oxygens[1];
+          o1.bonded = o2.bonded = true;
+          o2.x = o1.x + 64;
+          o2.y = o1.y;
+          grabbedAtom = null;
+
+          createExplosion(o1.x, o1.y, '#f43f5e');
+          showMoleculeInfo('O2');
+        }
+      }
+    }
+
+    function showMoleculeInfo(key) {
+      molTitle.textContent = MOLECULES_INFO[key].title;
+      molDesc.textContent = MOLECULES_INFO[key].desc;
+      molCard.style.display = 'block';
+    }
+
+    // ==========================================
+    // SETUP MEDIAPIPE HANDS
+    // ==========================================
+    const videoElement = document.getElementById('webcam');
+    const loadingText = document.getElementById('loading-text');
+
+    const hands = new Hands({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+    });
+
+    hands.setOptions({
+      maxNumHands: 1,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.7,
+      minTrackingConfidence: 0.7
+    });
+
+    hands.onResults((results) => {
+      loadingText.style.display = 'none';
+
+      if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+        const landmarks = results.multiHandLandmarks[0];
+        const thumb = landmarks[4];
+        const index = landmarks[8];
+
+        // Titik tengah antara jempol dan telunjuk (sumbu X di-mirror)
+        const midX = (1 - (thumb.x + index.x) / 2) * width;
+        const midY = ((thumb.y + index.y) / 2) * height;
+
+        // Hitung jarak cubitan
+        const pinchDist = Math.hypot(thumb.x - index.x, thumb.y - index.y);
+        const isPinching = pinchDist < 0.055;
+
+        handCursor = { x: midX, y: midY, isPinching, active: true };
+
+        // Logika Mengambil & Menggeser Atom
+        if (isPinching) {
+          if (!grabbedAtom) {
+            // Cari atom bebas terdekat dari kursor jari
+            for (let atom of atoms) {
+              if (!atom.bonded) {
+                const info = ATOM_TYPES[atom.type];
+                if (Math.hypot(atom.x - midX, atom.y - midY) < info.radius + 25) {
+                  grabbedAtom = atom;
+                  break;
+                }
+              }
+            }
+          }
+          if (grabbedAtom) {
+            grabbedAtom.x += (midX - grabbedAtom.x) * 0.35;
+            grabbedAtom.y += (midY - grabbedAtom.y) * 0.35;
+            checkChemicalReaction();
+          }
+        } else {
+          grabbedAtom = null;
+        }
+      } else {
+        handCursor.active = false;
+        grabbedAtom = null;
+      }
+    });
+
+    const cameraUtils = new Camera(videoElement, {
+      onFrame: async () => { await hands.send({ image: videoElement }); },
+      width: 640,
+      height: 480
+    });
+    cameraUtils.start();
+
+    // ==========================================
+    // RENDER LOOP CANVAS
+    // ==========================================
+    function draw() {
+      ctx.clearRect(0, 0, width, height);
+
+      // Gambar Grid Latar Belakang Lab
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
+      ctx.lineWidth = 1;
+      const gridSize = 40;
+      for (let x = 0; x < width; x += gridSize) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+      }
+      for (let y = 0; y < height; y += gridSize) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+      }
+
+      // Gambar Garis Ikatan Kimia Antar Atom yang Sudah Bereaksi
+      const bondedAtoms = atoms.filter(a => a.bonded);
+      if (bondedAtoms.length >= 2) {
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 8;
+        for (let i = 0; i < bondedAtoms.length; i++) {
+          for (let j = i + 1; j < bondedAtoms.length; j++) {
+            const dist = Math.hypot(bondedAtoms[i].x - bondedAtoms[j].x, bondedAtoms[i].y - bondedAtoms[j].y);
+            if (dist < 90) {
+              ctx.beginPath();
+              ctx.moveTo(bondedAtoms[i].x, bondedAtoms[i].y);
+              ctx.lineTo(bondedAtoms[j].x, bondedAtoms[j].y);
+              ctx.stroke();
+            }
+          }
+        }
+      }
+
+      // Gambar Semua Atom
+      for (let atom of atoms) {
+        const info = ATOM_TYPES[atom.type];
+
+        // Efek melayang pelan jika tidak sedang dipegang
+        if (!atom.bonded && atom !== grabbedAtom) {
+          atom.y += Math.sin(Date.now() * 0.002 + atom.id) * 0.3;
+        }
+
+        // Glow efek jika sedang dipegang
+        if (atom === grabbedAtom) {
+          ctx.beginPath();
+          ctx.arc(atom.x, atom.y, info.radius + 10, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+          ctx.fill();
+        }
+
+        // Lingkaran Inti Atom
+        ctx.beginPath();
+        ctx.arc(atom.x, atom.y, info.radius, 0, Math.PI * 2);
+        ctx.fillStyle = info.color;
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = atom.bonded ? '#34d399' : '#ffffff';
+        ctx.stroke();
+
+        // Simbol Unsur (H, O, C)
+        ctx.fillStyle = info.textColor;
+        ctx.font = 'bold 22px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(info.symbol, atom.x, atom.y);
+      }
+
+      // Gambar Partikel Reaksi
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.alpha -= 0.02;
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = p.alpha;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      // Gambar Kursor Jari Pengguna
+      if (handCursor.active) {
+        ctx.beginPath();
+        ctx.arc(handCursor.x, handCursor.y, handCursor.isPinching ? 12 : 20, 0, Math.PI * 2);
+        ctx.strokeStyle = handCursor.isPinching ? '#34d399' : '#38bdf8';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        if (handCursor.isPinching) {
+          ctx.fillStyle = 'rgba(52, 211, 153, 0.4)';
+          ctx.fill();
+        }
+      }
+
+      requestAnimationFrame(draw);
+    }
+    draw();
+  </script>
+</body>
+</html>
