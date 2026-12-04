@@ -3,318 +3,749 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Virtual Chemistry Lab - Hand Tracking</title>
+  <title>Explorer 3D Virus & Bakteri - Biologi SMA Kelas 10</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background-color: #0b1120;
-      color: #f8fafc;
+      background-color: #060b14;
+      color: #f1f5f9;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
       overflow: hidden;
     }
 
-    canvas#labCanvas {
-      display: block;
-      width: 100vw;
-      height: 100vh;
-    }
-
-    /* Panel Panduan Atas */
-    #header-panel {
+    /* Panel Kiri Atas: Pilihan Spesimen & Panduan */
+    #left-panel {
       position: absolute;
       top: 16px;
       left: 16px;
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.88);
       border: 1px solid rgba(56, 189, 248, 0.4);
       border-radius: 12px;
-      padding: 14px 18px;
-      max-width: 340px;
+      padding: 14px 16px;
+      width: 310px;
       backdrop-filter: blur(8px);
       z-index: 10;
     }
-    #header-panel h2 {
-      font-size: 16px;
+    #left-panel h1 {
+      font-size: 15px;
       color: #38bdf8;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
-    #header-panel p {
-      font-size: 13px;
+    .specimen-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .spec-btn {
+      background: rgba(30, 41, 59, 0.9);
       color: #cbd5e1;
-      line-height: 1.4;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      padding: 7px 8px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
     }
-    .recipe-list {
-      margin-top: 8px;
-      padding-top: 8px;
-      border-top: 1px solid rgba(148, 163, 184, 0.2);
+    .spec-btn:hover, .spec-btn.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    .spec-btn.bakteri-btn.active {
+      background: #059669;
+      border-color: #34d399;
+    }
+
+    .guide-list {
+      list-style: none;
       font-size: 12px;
       color: #94a3b8;
-    }
-    .recipe-list span { color: #34d399; font-weight: bold; }
-
-    /* Kartu Info Molekul (Muncul saat reaksi berhasil) */
-    #molecule-card {
-      position: absolute;
-      bottom: 24px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(16, 185, 129, 0.15);
-      border: 2px solid #10b981;
-      border-radius: 14px;
-      padding: 16px 24px;
-      max-width: 480px;
-      width: 90%;
-      backdrop-filter: blur(10px);
-      text-align: center;
-      display: none;
-      z-index: 15;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
-    }
-    #molecule-card h3 {
-      color: #34d399;
-      font-size: 20px;
-      margin-bottom: 4px;
-    }
-    #molecule-card p {
-      font-size: 13.5px;
-      color: #e2e8f0;
       line-height: 1.5;
+      border-top: 1px solid rgba(148, 163, 184, 0.2);
+      padding-top: 8px;
     }
+    .guide-list b { color: #34d399; }
 
-    /* Tombol Kontrol */
-    #controls {
+    /* Panel Kanan Atas: Bagian Tubuh Spesimen */
+    #parts-panel {
       position: absolute;
       top: 16px;
       right: 16px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 12px;
+      padding: 14px;
+      width: 245px;
+      backdrop-filter: blur(8px);
       z-index: 10;
       display: flex;
-      gap: 10px;
+      flex-direction: column;
+      gap: 7px;
     }
-    button {
-      background: #0284c7;
-      color: white;
-      border: none;
-      padding: 10px 16px;
-      border-radius: 8px;
+    #parts-panel h3 {
+      font-size: 12px;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 2px;
+    }
+    .part-btn {
+      background: rgba(30, 41, 59, 0.9);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      padding: 8px 10px;
+      border-radius: 7px;
+      text-align: left;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
-      font-size: 13px;
-      transition: background 0.2s;
+      transition: all 0.2s;
     }
-    button:hover { background: #0369a1; }
+    .part-btn:hover, .part-btn.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+    .explode-btn {
+      background: #d97706;
+      border-color: #fbbf24;
+      color: #fff;
+      text-align: center;
+      margin-top: 4px;
+    }
+    .explode-btn:hover { background: #b45309; }
 
-    /* Preview Webcam Mini */
-    #cam-box {
+    /* Kartu Penjelasan Materi Biologi */
+    #bio-card {
       position: absolute;
-      bottom: 16px;
-      right: 16px;
-      width: 180px;
-      height: 135px;
+      bottom: 18px;
+      left: 18px;
+      background: rgba(15, 23, 42, 0.92);
+      border-left: 4px solid #38bdf8;
+      border-top: 1px solid rgba(56, 189, 248, 0.3);
+      border-right: 1px solid rgba(56, 189, 248, 0.3);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 10px;
+      padding: 14px 18px;
+      max-width: 470px;
+      backdrop-filter: blur(10px);
+      z-index: 10;
+    }
+    #bio-card h2 {
+      font-size: 16px;
+      color: #38bdf8;
+      margin-bottom: 5px;
+    }
+    #bio-card p {
+      font-size: 13px;
+      color: #e2e8f0;
+      line-height: 1.5;
+    }
+    #status-badge {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: rgba(52, 211, 153, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(52, 211, 153, 0.4);
+    }
+
+    /* Preview Webcam */
+    #cam-container {
+      position: absolute;
+      bottom: 18px;
+      right: 18px;
+      width: 200px;
+      height: 150px;
       border-radius: 10px;
       border: 2px solid #38bdf8;
       overflow: hidden;
       background: #000;
       z-index: 10;
     }
-    #webcam {
+    #webcam, #output_canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
       width: 100%;
       height: 100%;
-      object-fit: cover;
       transform: scaleX(-1);
-    }
-    #loading-text {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      font-size: 11px;
-      color: #38bdf8;
-      text-align: center;
+      object-fit: cover;
     }
   </style>
 
-  <!-- MediaPipe Libraries -->
+  <!-- Three.js & MediaPipe Hands -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
 </head>
 <body>
 
-  <div id="header-panel">
-    <h2>🧪 Virtual Chemistry Lab</h2>
-    <p>Arahkan telunjuk & jempol ke atom, lalu <b>cubit (rapatkan jari)</b> untuk mengambil dan menggabungkannya.</p>
-    <div class="recipe-list">
-      <b>Target Reaksi:</b><br>
-      • <span>H₂O (Air)</span> = 2 Atom H + 1 Atom O<br>
-      • <span>CO₂ (Karbon Dioksida)</span> = 1 Atom C + 2 Atom O<br>
-      • <span>O₂ (Oksigen)</span> = 2 Atom O
+  <!-- Panel Pilih Spesimen & Panduan -->
+  <div id="left-panel">
+    <h1>🧬 Pilih Spesimen Biologi 3D</h1>
+    <div class="specimen-grid">
+      <button class="spec-btn active" onclick="switchSpecimen('phage', this)">🦠 Bakteriofag</button>
+      <button class="spec-btn" onclick="switchSpecimen('corona', this)">👑 Coronavirus</button>
+      <button class="spec-btn" onclick="switchSpecimen('tmv', this)">🌿 Virus TMV</button>
+      <button class="spec-btn bakteri-btn" onclick="switchSpecimen('bacteria', this)">🧫 Sel Bakteri</button>
     </div>
+
+    <ul class="guide-list">
+      <li>• <b>Geser Telapak Tangan:</b> Putar objek 360°</li>
+      <li>• <b>Cubit (Jempol + Telunjuk):</b> Zoom In / Out</li>
+      <li>• <b>Buka 5 Jari Lebar:</b> Mode Bedah (Belah Struktur)</li>
+      <li>• <b>Kepalkan Tangan (0 Jari):</b> Satukan Kembali</li>
+      <li>• <b>Angkat 1–4 Jari:</b> Sorot bagian spesimen</li>
+    </ul>
   </div>
 
-  <div id="controls">
-    <button onclick="resetAtoms()">🔄 Reset Atom</button>
+  <!-- Panel Bagian Tubuh Dinamis -->
+  <div id="parts-panel">
+    <h3 id="panel-subtitle">Struktur Bakteriofag</h3>
+    <div id="dynamic-buttons" style="display: flex; flex-direction: column; gap: 6px;"></div>
+    <button class="part-btn explode-btn" onclick="toggleExplode()">🔬 Bedah / Satukan Struktur</button>
   </div>
 
-  <div id="molecule-card">
-    <h3 id="mol-title">Molekul Terbentuk!</h3>
-    <p id="mol-desc">Deskripsi ilmiah molekul.</p>
+  <!-- Kartu Edukasi Biologi -->
+  <div id="bio-card">
+    <h2 id="part-title">Judul Spesimen</h2>
+    <p id="part-desc">Deskripsi materi biologi kelas 10.</p>
+    <div id="status-badge">Mode: Struktur Utuh</div>
   </div>
 
-  <div id="cam-box">
-    <div id="loading-text">Memuat Kamera & AI...</div>
+  <!-- Preview Webcam -->
+  <div id="cam-container">
     <video id="webcam" autoplay playsinline></video>
+    <canvas id="output_canvas" width="200" height="150"></canvas>
   </div>
-
-  <canvas id="labCanvas"></canvas>
 
   <script>
-    const canvas = document.getElementById('labCanvas');
-    const ctx = canvas.getContext('2d');
-    const molCard = document.getElementById('molecule-card');
-    const molTitle = document.getElementById('mol-title');
-    const molDesc = document.getElementById('mol-desc');
-
-    let width = canvas.width = window.innerWidth;
-    let height = canvas.height = window.innerHeight;
-
-    window.addEventListener('resize', () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    });
-
-    // Data Konfigurasi Atom
-    const ATOM_TYPES = {
-      H: { symbol: 'H', name: 'Hidrogen', radius: 32, color: '#38bdf8', textColor: '#0f172a' },
-      O: { symbol: 'O', name: 'Oksigen', radius: 42, color: '#f43f5e', textColor: '#ffffff' },
-      C: { symbol: 'C', name: 'Karbon', radius: 46, color: '#94a3b8', textColor: '#0f172a' }
-    };
-
-    // Database Edukasi Molekul
-    const MOLECULES_INFO = {
-      H2O: {
-        title: '💧 H₂O — Molekul Air (Dihidrogen Monoksida)',
-        desc: 'Terbentuk dari ikatan kovalen antara 2 atom Hidrogen dan 1 atom Oksigen dengan sudut ikatan 104,5°. Bersifat polar dan menjadi pelarut universal bagi kehidupan di Bumi.'
+    // ==========================================
+    // 1. DATABASE MATERI VIRUS & BAKTERI (KELAS 10)
+    // ==========================================
+    const SPECIMENS = {
+      phage: {
+        name: "Virus Bakteriofag T4",
+        isBacteria: false,
+        parts: [
+          {
+            label: "0. Struktur Utuh",
+            title: "Virus Bakteriofag (Bentuk Kompleks)",
+            desc: "Virus pemakan bakteri (misal: Escherichia coli). Bersifat aseluler (bukan sel), tidak memiliki sitoplasma maupun organel, dan hanya aktif bereproduksi di dalam sel inang hidup."
+          },
+          {
+            label: "1. Kepala & Kapsid",
+            title: "1. Kepala & Kapsid Polihedral",
+            desc: "Selubung protein yang tersusun atas subunit kapsomer. Berbentuk ikosahedral dan berfungsi melindungi materi genetik (DNA) dari kerusakan fisik maupun enzim sel inang."
+          },
+          {
+            label: "2. Materi Genetik (DNA)",
+            title: "2. Materi Genetik (DNA Untai Ganda)",
+            desc: "Berisi kode genetik untuk mengendalikan sintesis protein di dalam sel bakteri sehingga sel inang memproduksi komponen virus baru (siklus litik atau lisogenik)."
+          },
+          {
+            label: "3. Leher & Selubung Ekor",
+            title: "3. Leher & Selubung Ekor Kontraktil",
+            desc: "Menghubungkan kepala dan lempeng dasar. Selubung ekor dapat berkontraksi memendek untuk menyuntikkan DNA virus menembus dinding sel bakteri."
+          },
+          {
+            label: "4. Serabut Ekor",
+            title: "4. Lempeng Dasar & Serabut Ekor",
+            desc: "Berfungsi sebagai reseptor untuk mengenali dan menempel secara spesifik pada permukaan dinding sel bakteri saat tahap adsorpsi (penempelan)."
+          }
+        ]
       },
-      CO2: {
-        title: '🌫️ CO₂ — Karbon Dioksida',
-        desc: 'Terbentuk dari 1 atom Karbon yang berikatan rangkap dengan 2 atom Oksigen secara linear. Gas ini dibutuhkan tumbuhan untuk fotosintesis dan berperan dalam efek rumah kaca.'
+      corona: {
+        name: "Coronavirus (SARS-CoV-2)",
+        isBacteria: false,
+        parts: [
+          {
+            label: "0. Struktur Utuh",
+            title: "Coronavirus (Virus Bulat Bersampul / Envelope)",
+            desc: "Virus berbentuk bulat dengan diameter ±100–120 nm yang memiliki sampul membran lipid dan tonjolan protein menyerupai mahkota (corona). Menginfeksi saluran pernapasan manusia."
+          },
+          {
+            label: "1. Sampul Lipid (Envelope)",
+            title: "1. Sampul Membran Lipid (Envelope)",
+            desc: "Lapisan lemak bilayer yang menyelubungi kapsid. Lapisan ini mudah rusak oleh sabun atau alkohol, itulah sebabnya mencuci tangan efektif mematikan virus ini."
+          },
+          {
+            label: "2. Protein Spike (Paku)",
+            title: "2. Glikoprotein Spike (S)",
+            desc: "Tonjolan berbentuk paku di permukaan sampul. Berfungsi seperti kunci yang menempel pada reseptor ACE2 di permukaan sel manusia agar virus dapat masuk ke dalam sel."
+          },
+          {
+            label: "3. Kapsid Nukleoprotein",
+            title: "3. Kapsid Pelindung Dalam",
+            desc: "Lapisan protein di bagian dalam sampul yang membungkus dan menstabilkan untai materi genetik RNA virus."
+          },
+          {
+            label: "4. Materi Genetik (RNA)",
+            title: "4. Materi Genetik (RNA Untai Tunggal)",
+            desc: "Berbeda dengan Bakteriofag yang ber-DNA, Coronavirus membawa materi genetik berupa RNA rantai tunggal positif (+ssRNA) yang langsung diterjemahkan ribosom inang."
+          }
+        ]
       },
-      O2: {
-        title: '🌬️ O₂ — Gas Oksigen (Dioksigen)',
-        desc: 'Ikatan kovalen rangkap dua antara 2 atom Oksigen. Menyusun sekitar 21% atmosfer Bumi dan esensial untuk respirasi seluler makhluk hidup.'
+      tmv: {
+        name: "Tobacco Mosaic Virus (TMV)",
+        isBacteria: false,
+        parts: [
+          {
+            label: "0. Struktur Utuh",
+            title: "Tobacco Mosaic Virus (Bentuk Batang / Heliks)",
+            desc: "Virus pertama yang berhasil dikristalkan (oleh Wendell Stanley). Menyerang daun tembakau, tomat, dan terung dengan menimbulkan bercak kuning (mosaik) yang menghambat fotosintesis."
+          },
+          {
+            label: "1. Kapsid Silindris",
+            title: "1. Kapsid Berbentuk Batang Silindris",
+            desc: "Tersusun atas sekitar 2.130 subunit protein identik yang melingkar membentuk tabung berongga yang kaku dan tahan panas hingga suhu tertentu."
+          },
+          {
+            label: "2. Subunit Kapsomer",
+            title: "2. Susunan Kapsomer Heliks",
+            desc: "Setiap kapsomer tersusun rapat secara spiral (heliks) membentuk alur di bagian dalam untuk mengikat dan melindungi rantai RNA agar tidak putus."
+          },
+          {
+            label: "3. Inti Berongga",
+            title: "3. Saluran Tengah Berongga",
+            desc: "Bagian poros tengah tabung silinder dengan diameter sekitar 4 nm yang menjadi sumbu simetri struktur batang TMV."
+          },
+          {
+            label: "4. Materi Genetik (RNA)",
+            title: "4. Untai RNA Heliks",
+            desc: "Materi genetik berupa RNA untai tunggal yang melingkar mengikuti spiral kapsomer di sepanjang tubuh virus untuk mengkode protein selubung dan enzim replikasi."
+          }
+        ]
+      },
+      bacteria: {
+        name: "Sel Bakteri (Prokariotik)",
+        isBacteria: true,
+        parts: [
+          {
+            label: "0. Sel Bakteri Utuh",
+            title: "Sel Bakteri (Organisme Uniseluler Prokariotik)",
+            desc: "Berbeda dengan virus, bakteri adalah makhluk hidup bersel satu (seluler) yang mampu hidup mandiri, bermetabolisme, dan membelah diri. Tidak memiliki membran inti sel (prokariotik)."
+          },
+          {
+            label: "1. Kapsul & Dinding Sel",
+            title: "1. Kapsul Lendir & Dinding Sel Peptidoglikan",
+            desc: "Kapsul melindungi bakteri dari kekeringan dan fagositosis sel darah putih. Dinding sel tersusun atas peptidoglikan yang memberi bentuk tetap dan mencegah sel pecah."
+          },
+          {
+            label: "2. Membran & Sitoplasma",
+            title: "2. Membran Plasma & Sitoplasma",
+            desc: "Membran plasma mengatur keluar-masuknya zat secara selektif permeabel. Sitoplasma merupakan cairan sel tempat berlangsungnya reaksi metabolisme dan tempat tersebarnya ribosom."
+          },
+          {
+            label: "3. Nukleoid (DNA) & Ribosom",
+            title: "3. Daerah Nukleoid (DNA Sirkuler) & Ribosom",
+            desc: "Bakteri tidak punya inti sel sejati; DNA sirkulernya terkumpul di area sitoplasma bernama nukleoid. Ribosom berfungsi melakukan sintesis protein."
+          },
+          {
+            label: "4. Flagela & Pili",
+            title: "4. Flagela (Alat Gerak) & Pili (Rambut Konjugasi)",
+            desc: "Flagela berbentuk cambuk panjang untuk berenang/bergerak menuju nutrisi. Pili (fimbriae) berupa rambut halus untuk menempel pada permukaan dan transfer gen (konjugasi)."
+          }
+        ]
       }
     };
 
-    let atoms = [];
-    let particles = [];
-    let handCursor = { x: -100, y: -100, isPinching: false, active: false };
-    let grabbedAtom = null;
+    // ==========================================
+    // 2. SETUP THREE.JS SCENE
+    // ==========================================
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 0.2, 6.8);
 
-    // Inisialisasi Posisi Awal Atom
-    function resetAtoms() {
-      molCard.style.display = 'none';
-      grabbedAtom = null;
-      const cx = width / 2;
-      const cy = height / 2;
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    document.body.appendChild(renderer.domElement);
 
-      atoms = [
-        { id: 1, type: 'H', x: cx - 220, y: cy - 100, vx: 0, vy: 0, bonded: false },
-        { id: 2, type: 'H', x: cx - 220, y: cy + 100, vx: 0, vy: 0, bonded: false },
-        { id: 3, type: 'O', x: cx + 220, y: cy - 110, vx: 0, vy: 0, bonded: false },
-        { id: 4, type: 'O', x: cx + 220, y: cy + 110, vx: 0, vy: 0, bonded: false },
-        { id: 5, type: 'C', x: cx, y: cy + 160, vx: 0, vy: 0, bonded: false }
-      ];
+    // Pencahayaan
+    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    const light1 = new THREE.DirectionalLight(0x38bdf8, 1.1);
+    light1.position.set(5, 8, 6);
+    scene.add(light1);
+    const light2 = new THREE.DirectionalLight(0x34d399, 0.7);
+    light2.position.set(-6, -4, -4);
+    scene.add(light2);
+
+    const rootGroup = new THREE.Group();
+    scene.add(rootGroup);
+
+    // Penyimpan referensi bagian 3D spesimen aktif (untuk animasi bedah & sorotan)
+    let activeParts = [];
+    let currentSpecKey = 'phage';
+    let selectedPartIdx = 0;
+    let isExploded = false;
+
+    // Helper membuat material transparan
+    function makeMat(color, opacity = 1.0, wireframe = false, emissive = 0x000000) {
+      return new THREE.MeshPhongMaterial({
+        color,
+        transparent: true,
+        opacity,
+        wireframe,
+        emissive,
+        shininess: 75,
+        flatShading: !wireframe
+      });
     }
-    resetAtoms();
 
-    // Efek Partikel Kilatan Reaksi
-    function createExplosion(x, y, color) {
-      for (let i = 0; i < 35; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const speed = Math.random() * 6 + 2;
-        particles.push({
-          x, y,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed,
-          alpha: 1,
-          color
+    // ==========================================
+    // 3. BUILDER MODEL 3D UNTUK TIAP SPESIMEN
+    // ==========================================
+    function buildSpecimen3D(key) {
+      // Bersihkan model sebelumnya
+      while (rootGroup.children.length > 0) {
+        rootGroup.remove(rootGroup.children[0]);
+      }
+      activeParts = [];
+
+      if (key === 'phage') {
+        // --- 1. BAKTERIOFAG ---
+        const gCapsid = new THREE.Group();
+        const mCap = makeMat(0x0284c7, 0.78);
+        const headGeo = new THREE.IcosahedronGeometry(1.15, 0);
+        headGeo.scale(0.95, 1.25, 0.95);
+        gCapsid.add(new THREE.Mesh(headGeo, mCap));
+        gCapsid.add(new THREE.Mesh(headGeo, new THREE.MeshBasicMaterial({ color: 0x7dd3fc, wireframe: true })));
+        gCapsid.position.y = 1.65;
+
+        const gDNA = new THREE.Group();
+        const mDNA = makeMat(0xfacc15, 1.0, false, 0x854d0e);
+        const sGeo = new THREE.SphereGeometry(0.08, 8, 8);
+        for (let i = 0; i < 26; i++) {
+          const t = (i / 26) * Math.PI * 4;
+          const y = (i / 26) * 1.4 - 0.7;
+          const s1 = new THREE.Mesh(sGeo, mDNA); s1.position.set(Math.cos(t) * 0.35, y, Math.sin(t) * 0.35);
+          const s2 = new THREE.Mesh(sGeo, mDNA); s2.position.set(Math.cos(t + Math.PI) * 0.35, y, Math.sin(t + Math.PI) * 0.35);
+          gDNA.add(s1, s2);
+        }
+        gDNA.position.y = 1.65;
+
+        const gSheath = new THREE.Group();
+        const mSheath = makeMat(0x10b981, 1.0);
+        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.14, 16), mSheath);
+        collar.position.y = 0.25;
+        gSheath.add(collar);
+        for (let i = 0; i < 10; i++) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.06, 10, 20), mSheath);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.y = 0.12 - i * 0.15;
+          gSheath.add(ring);
+        }
+
+        const gLegs = new THREE.Group();
+        const mLegs = makeMat(0xf43f5e, 1.0);
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 0.16, 6), mLegs);
+        base.position.y = -1.42;
+        gLegs.add(base);
+        for (let i = 0; i < 6; i++) {
+          const piv = new THREE.Group();
+          piv.rotation.y = (i / 6) * Math.PI * 2;
+          const uLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.1, 8), mLegs);
+          uLeg.position.set(0.65, -1.05, 0); uLeg.rotation.z = -Math.PI / 4;
+          const lLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 1.2, 8), mLegs);
+          lLeg.position.set(1.15, -1.25, 0); lLeg.rotation.z = Math.PI / 10;
+          piv.add(uLeg, lLeg);
+          gLegs.add(piv);
+        }
+
+        rootGroup.add(gCapsid, gDNA, gSheath, gLegs);
+        activeParts = [
+          { group: gCapsid, mat: mCap, baseOpacity: 0.78, basePos: [0, 1.65, 0], expPos: [0, 2.65, 0] },
+          { group: gDNA, mat: mDNA, baseOpacity: 1.0, basePos: [0, 1.65, 0], expPos: [0, 1.55, 0] },
+          { group: gSheath, mat: mSheath, baseOpacity: 1.0, basePos: [0, 0, 0], expPos: [0, -0.35, 0] },
+          { group: gLegs, mat: mLegs, baseOpacity: 1.0, basePos: [0, 0, 0], expPos: [0, -0.8, 0] }
+        ];
+
+      } else if (key === 'corona') {
+        // --- 2. CORONAVIRUS ---
+        // Belahan sampul lipid atas & bawah agar bisa dibelah saat exploded view
+        const gEnv = new THREE.Group();
+        const mEnv = makeMat(0x64748b, 0.65);
+        const topDome = new THREE.Mesh(new THREE.SphereGeometry(1.55, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), mEnv);
+        const botDome = new THREE.Mesh(new THREE.SphereGeometry(1.55, 24, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mEnv);
+        gEnv.add(topDome, botDome);
+
+        // Protein Spike (Paku Mahkota)
+        const gSpikes = new THREE.Group();
+        const mSpike = makeMat(0xf43f5e, 1.0);
+        const spikePositions = new THREE.IcosahedronGeometry(1.55, 1).attributes.position;
+        const addedSet = new Set();
+        for (let i = 0; i < spikePositions.count; i++) {
+          const vx = spikePositions.getX(i), vy = spikePositions.getY(i), vz = spikePositions.getZ(i);
+          const hash = `${vx.toFixed(2)},${vy.toFixed(2)},${vz.toFixed(2)}`;
+          if (addedSet.has(hash)) continue;
+          addedSet.add(hash);
+
+          const dir = new THREE.Vector3(vx, vy, vz).normalize();
+          const spikeGroup = new THREE.Group();
+          const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.03, 0.45, 8), mSpike);
+          stalk.position.y = 1.75;
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), mSpike);
+          head.scale.set(1.2, 0.7, 1.2);
+          head.position.y = 1.98;
+          spikeGroup.add(stalk, head);
+          spikeGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+          gSpikes.add(spikeGroup);
+        }
+
+        // Kapsid Dalam
+        const gCap = new THREE.Group();
+        const mCap = makeMat(0x0284c7, 0.55);
+        const innerShell = new THREE.Mesh(new THREE.DodecahedronGeometry(1.05, 1), mCap);
+        gCap.add(innerShell);
+
+        // RNA Melingkar di Pusat
+        const gRNA = new THREE.Group();
+        const mRNA = makeMat(0xfacc15, 1.0, false, 0x854d0e);
+        const rnaGeo = new THREE.SphereGeometry(0.07, 8, 8);
+        for (let i = 0; i < 45; i++) {
+          const t = (i / 45) * Math.PI * 6;
+          const r = 0.55 * Math.sin((i / 45) * Math.PI);
+          const y = ((i / 45) - 0.5) * 1.1;
+          const dot = new THREE.Mesh(rnaGeo, mRNA);
+          dot.position.set(Math.cos(t) * r, y, Math.sin(t) * r);
+          gRNA.add(dot);
+        }
+
+        rootGroup.add(gEnv, gSpikes, gCap, gRNA);
+        // Custom sub-parts untuk animasi belah
+        gEnv.userData = { topDome, botDome };
+        activeParts = [
+          { group: gEnv, mat: mEnv, baseOpacity: 0.65, basePos: [0, 0, 0], expPos: [0, 0, 0], splitY: 1.1 },
+          { group: gSpikes, mat: mSpike, baseOpacity: 1.0, basePos: [0, 0, 0], expPos: [0, 0, 0], expScale: 1.35 },
+          { group: gCap, mat: mCap, baseOpacity: 0.55, basePos: [0, 0, 0], expPos: [0, 0.4, 0] },
+          { group: gRNA, mat: mRNA, baseOpacity: 1.0, basePos: [0, 0, 0], expPos: [0, -0.3, 0] }
+        ];
+
+      } else if (key === 'tmv') {
+        // --- 3. TOBACCO MOSAIC VIRUS (TMV) ---
+        const gOuter = new THREE.Group();
+        const mOuter = makeMat(0x10b981, 0.6);
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 3.6, 24, 1, true), mOuter);
+        mOuter.side = THREE.DoubleSide;
+        gOuter.add(cyl);
+
+        // Kapsomer Heliks (Bola-bola protein tersusun spiral)
+        const gKapsomer = new THREE.Group();
+        const mKap = makeMat(0x34d399, 1.0);
+        const kGeo = new THREE.SphereGeometry(0.14, 10, 10);
+        for (let i = 0; i < 84; i++) {
+          const angle = (i / 14) * Math.PI * 2;
+          const y = (i / 84) * 3.2 - 1.6;
+          // Sisakan bukaan di sisi depan atas agar terlihat spiralnya
+          if (y > 0.3 && Math.cos(angle) > 0.3) continue;
+          const kMesh = new THREE.Mesh(kGeo, mKap);
+          kMesh.position.set(Math.cos(angle) * 0.65, y, Math.sin(angle) * 0.65);
+          gKapsomer.add(kMesh);
+        }
+
+        // Inti Berongga
+        const gCore = new THREE.Group();
+        const mCore = makeMat(0x38bdf8, 0.45);
+        const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 3.8, 16), mCore);
+        gCore.add(hole);
+
+        // RNA Spiral di Dalam
+        const gRNA = new THREE.Group();
+        const mRNA = makeMat(0xfacc15, 1.0, false, 0x854d0e);
+        const rGeo = new THREE.SphereGeometry(0.08, 8, 8);
+        for (let i = 0; i < 65; i++) {
+          const angle = (i / 12) * Math.PI * 2;
+          const y = (i / 65) * 3.5 - 1.75;
+          const rMesh = new THREE.Mesh(rGeo, mRNA);
+          rMesh.position.set(Math.cos(angle) * 0.38, y, Math.sin(angle) * 0.38);
+          gRNA.add(rMesh);
+        }
+
+        rootGroup.add(gOuter, gKapsomer, gCore, gRNA);
+        activeParts = [
+          { group: gOuter, mat: mOuter, baseOpacity: 0.6, basePos: [0, 0, 0], expPos: [-1.4, 0, 0] },
+          { group: gKapsomer, mat: mKap, baseOpacity: 1.0, basePos: [0, 0, 0], expPos: [-0.45, 0, 0] },
+          { group: gCore, mat: mCore, baseOpacity: 0.45, basePos: [0, 0, 0], expPos: [0.55, 0, 0] },
+          { group: gRNA, mat: mRNA, baseOpacity: 1.0, basePos: [0, 0, 0], expPos: [1.4, 0, 0] }
+        ];
+
+      } else if (key === 'bacteria') {
+        // --- 4. SEL BAKTERI (BASIL / E. COLI) ---
+        // 1. Kapsul & Dinding Sel (Terbelah 2 untuk mode bedah)
+        const gWall = new THREE.Group();
+        const mWall = makeMat(0x10b981, 0.62);
+        const leftWall = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 1.4, 24), mWall);
+        leftWall.rotation.z = Math.PI / 2; leftWall.position.x = -0.7;
+        const leftCap = new THREE.Mesh(new THREE.SphereGeometry(0.95, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), mWall);
+        leftCap.rotation.z = Math.PI / 2; leftCap.position.x = -1.4;
+
+        const rightWall = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 1.4, 24), mWall);
+        rightWall.rotation.z = Math.PI / 2; rightWall.position.x = 0.7;
+        const rightCap = new THREE.Mesh(new THREE.SphereGeometry(0.95, 24, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mWall);
+        rightCap.rotation.z = Math.PI / 2; rightCap.position.x = 1.4;
+
+        const leftHalf = new THREE.Group(); leftHalf.add(leftWall, leftCap);
+        const rightHalf = new THREE.Group(); rightHalf.add(rightWall, rightCap);
+        gWall.add(leftHalf, rightHalf);
+        gWall.userData = { leftHalf, rightHalf };
+
+        // 2. Membran Plasma & Sitoplasma
+        const gCyto = new THREE.Group();
+        const mCyto = makeMat(0x0284c7, 0.42);
+        const cytoBody = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 2.5, 24), mCyto);
+        cytoBody.rotation.z = Math.PI / 2;
+        gCyto.add(cytoBody);
+
+        // 3. Nukleoid (DNA Kusut) & Ribosom (Titik-titik kecil)
+        const gNucleoid = new THREE.Group();
+        const mNuc = makeMat(0xfacc15, 1.0, false, 0x854d0e);
+        const dnaGeo = new THREE.SphereGeometry(0.08, 8, 8);
+        for (let i = 0; i < 42; i++) {
+          const t = i * 0.55;
+          const x = Math.sin(t * 0.7) * 0.85;
+          const y = Math.cos(t * 1.1) * 0.35;
+          const z = Math.sin(t * 1.3) * 0.35;
+          const d = new THREE.Mesh(dnaGeo, mNuc);
+          d.position.set(x, y, z);
+          gNucleoid.add(d);
+        }
+        // Ribosom tersebar di sitoplasma
+        const ribGeo = new THREE.SphereGeometry(0.045, 6, 6);
+        for (let i = 0; i < 25; i++) {
+          const r = new THREE.Mesh(ribGeo, mNuc);
+          r.position.set((Math.random() - 0.5) * 2.2, (Math.random() - 0.5) * 1.1, (Math.random() - 0.5) * 1.1);
+          gNucleoid.add(r);
+        }
+
+        // 4. Flagela & Pili
+        const gFlagella = new THREE.Group();
+        const mFlag = makeMat(0xf43f5e, 1.0);
+        // 2 Flagela panjang bergelombang di ujung kanan
+        for (let f = 0; f < 2; f++) {
+          const points = [];
+          for (let i = 0; i <= 20; i++) {
+            const px = 2.3 + i * 0.14;
+            const py = (f === 0 ? 0.2 : -0.2) + Math.sin(i * 0.6) * 0.25;
+            const pz = Math.cos(i * 0.6) * 0.25;
+            points.push(new THREE.Vector3(px, py, pz));
+          }
+          const curve = new THREE.CatmullRomCurve3(points);
+          const flagMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.04, 8, false), mFlag);
+          gFlagella.add(flagMesh);
+        }
+        // Pili (rambut halus di sekeliling tubuh)
+        const piliGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.35, 6);
+        for (let i = 0; i < 24; i++) {
+          const angle = (i / 24) * Math.PI * 2;
+          const px = ((i % 6) - 2.5) * 0.45;
+          const pili = new THREE.Mesh(piliGeo, mFlag);
+          pili.position.set(px, Math.cos(angle) * 1.05, Math.sin(angle) * 1.05);
+          pili.rotation.x = angle;
+          gFlagella.add(pili);
+        }
+
+        rootGroup.add(gWall, gCyto, gNucleoid, gFlagella);
+        activeParts = [
+          { group: gWall, mat: mWall, baseOpacity: 0.62, basePos: [0, 0, 0], expPos: [0, 0, 0], splitX: 0.95 },
+          { group: gCyto, mat: mCyto, baseOpacity: 0.42, basePos: [0, 0, 0], expPos: [0, -0.75, 0] },
+          { group: gNucleoid, mat: mNuc, baseOpacity: 1.0, basePos: [0, 0, 0], expPos: [0, 0.55, 0] },
+          { group: gFlagella, mat: mFlag, baseOpacity: 1.0, basePos: [0, 0, 0], expPos: [0.85, 0, 0] }
+        ];
+      }
+    }
+
+    // ==========================================
+    // 4. UI KONTROL SPESIMEN & BAGIAN TUBUH
+    // ==========================================
+    function switchSpecimen(key, btnEl = null) {
+      currentSpecKey = key;
+      selectedPartIdx = 0;
+      isExploded = false;
+
+      if (btnEl) {
+        document.querySelectorAll('.spec-btn').forEach(b => b.classList.remove('active'));
+        btnEl.classList.add('active');
+      }
+
+      const spec = SPECIMENS[key];
+      document.getElementById('panel-subtitle').textContent = `Struktur ${spec.name}`;
+
+      // Render tombol-tombol bagian tubuh secara dinamis
+      const btnContainer = document.getElementById('dynamic-buttons');
+      btnContainer.innerHTML = '';
+      spec.parts.forEach((p, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'part-btn' + (idx === 0 ? ' active' : '');
+        btn.textContent = p.label;
+        btn.onclick = () => selectPart(idx);
+        btnContainer.appendChild(btn);
+      });
+
+      buildSpecimen3D(key);
+      selectPart(0);
+    }
+
+    function selectPart(idx) {
+      selectedPartIdx = idx;
+      const spec = SPECIMENS[currentSpecKey];
+      const partInfo = spec.parts[idx];
+
+      document.getElementById('part-title').textContent = partInfo.title;
+      document.getElementById('part-desc').textContent = partInfo.desc;
+
+      // Update tombol aktif
+      const btns = document.querySelectorAll('#dynamic-buttons .part-btn');
+      btns.forEach((b, i) => b.classList.toggle('active', i === idx));
+
+      // Sorot material bagian yang dipilih (idx 1..4) atau tampilkan semua (idx 0)
+      activeParts.forEach((pObj, i) => {
+        const partNumber = i + 1;
+        if (idx === 0) {
+          pObj.mat.opacity = isExploded ? Math.min(pObj.baseOpacity, 0.55) : pObj.baseOpacity;
+        } else {
+          pObj.mat.opacity = (partNumber === idx) ? 1.0 : 0.14;
+        }
+      });
+
+      updateStatusBadge();
+    }
+
+    function toggleExplode(forceState = null) {
+      isExploded = forceState !== null ? forceState : !isExploded;
+      if (selectedPartIdx === 0) {
+        activeParts.forEach(pObj => {
+          pObj.mat.opacity = isExploded ? Math.min(pObj.baseOpacity, 0.55) : pObj.baseOpacity;
         });
       }
+      updateStatusBadge();
     }
 
-    // Cek Apakah Ada Reaksi Kimia di Dekat Atom yang Dipegang
-    function checkChemicalReaction() {
-      const freeAtoms = atoms.filter(a => !a.bonded);
-      const bondDistance = 95;
-
-      // 1. Cek Reaksi H2O (2 H + 1 O berdekatan)
-      const oxygens = freeAtoms.filter(a => a.type === 'O');
-      const hydrogens = freeAtoms.filter(a => a.type === 'H');
-
-      for (let o of oxygens) {
-        const nearbyH = hydrogens.filter(h => Math.hypot(h.x - o.x, h.y - o.y) < bondDistance);
-        if (nearbyH.length >= 2) {
-          const h1 = nearbyH[0];
-          const h2 = nearbyH[1];
-          
-          // Kunci posisi membentuk sudut molekul air (104.5 derajat)
-          o.bonded = h1.bonded = h2.bonded = true;
-          h1.x = o.x - 52; h1.y = o.y + 38;
-          h2.x = o.x + 52; h2.y = o.y + 38;
-          grabbedAtom = null;
-
-          createExplosion(o.x, o.y, '#38bdf8');
-          showMoleculeInfo('H2O');
-          return;
-        }
-      }
-
-      // 2. Cek Reaksi CO2 (1 C + 2 O berdekatan)
-      const carbons = freeAtoms.filter(a => a.type === 'C');
-      for (let c of carbons) {
-        const nearbyO = oxygens.filter(o => Math.hypot(o.x - c.x, o.y - c.y) < bondDistance);
-        if (nearbyO.length >= 2) {
-          const o1 = nearbyO[0];
-          const o2 = nearbyO[1];
-
-          // Kunci posisi linear O = C = O
-          c.bonded = o1.bonded = o2.bonded = true;
-          o1.x = c.x - 68; o1.y = c.y;
-          o2.x = c.x + 68; o2.y = c.y;
-          grabbedAtom = null;
-
-          createExplosion(c.x, c.y, '#34d399');
-          showMoleculeInfo('CO2');
-          return;
-        }
-      }
-
-      // 3. Cek Reaksi O2 (2 O berdekatan tanpa C/H cukup)
-      if (oxygens.length >= 2) {
-        const distO = Math.hypot(oxygens[0].x - oxygens[1].x, oxygens[0].y - oxygens[1].y);
-        if (distO < 75) {
-          const o1 = oxygens[0];
-          const o2 = oxygens[1];
-          o1.bonded = o2.bonded = true;
-          o2.x = o1.x + 64;
-          o2.y = o1.y;
-          grabbedAtom = null;
-
-          createExplosion(o1.x, o1.y, '#f43f5e');
-          showMoleculeInfo('O2');
-        }
-      }
+    function updateStatusBadge() {
+      const spec = SPECIMENS[currentSpecKey];
+      const modeText = isExploded ? "🔬 Mode Bedah (Terpisah)" : "🧬 Mode Struktur Utuh";
+      document.getElementById('status-badge').textContent = `${modeText} | ${spec.parts[selectedPartIdx].label}`;
     }
 
-    function showMoleculeInfo(key) {
-      molTitle.textContent = MOLECULES_INFO[key].title;
-      molDesc.textContent = MOLECULES_INFO[key].desc;
-      molCard.style.display = 'block';
-    }
+    // Inisialisasi awal ke Bakteriofag
+    switchSpecimen('phage');
 
     // ==========================================
-    // SETUP MEDIAPIPE HANDS
+    // 5. MEDIAPIPE HANDS & DETEKSI GESTUR
     // ==========================================
+    let targetRotX = 0, targetRotY = 0, targetScale = 1;
+    let lastGestureTime = 0;
+
     const videoElement = document.getElementById('webcam');
-    const loadingText = document.getElementById('loading-text');
+    const canvasElement = document.getElementById('output_canvas');
+    const canvasCtx = canvasElement.getContext('2d');
 
     const hands = new Hands({
       locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
@@ -327,163 +758,115 @@
       minTrackingConfidence: 0.7
     });
 
+    function countExtendedFingers(landmarks) {
+      let count = 0;
+      const tips = [8, 12, 16, 20];
+      const pips = [6, 10, 14, 18];
+      for (let i = 0; i < 4; i++) {
+        if (landmarks[tips[i]].y < landmarks[pips[i]].y) count++;
+      }
+      const thumbSpread = Math.hypot(landmarks[4].x - landmarks[17].x, landmarks[4].y - landmarks[17].y);
+      if (thumbSpread > 0.25) count++;
+      return count;
+    }
+
     hands.onResults((results) => {
-      loadingText.style.display = 'none';
+      canvasCtx.save();
+      canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
 
       if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
         const landmarks = results.multiHandLandmarks[0];
-        const thumb = landmarks[4];
-        const index = landmarks[8];
 
-        // Titik tengah antara jempol dan telunjuk (sumbu X di-mirror)
-        const midX = (1 - (thumb.x + index.x) / 2) * width;
-        const midY = ((thumb.y + index.y) / 2) * height;
+        drawConnectors(canvasCtx, landmarks, HAND_CONNECTIONS, { color: '#38bdf8', lineWidth: 2 });
+        drawLandmarks(canvasCtx, landmarks, { color: '#f43f5e', lineWidth: 1, radius: 2 });
 
-        // Hitung jarak cubitan
-        const pinchDist = Math.hypot(thumb.x - index.x, thumb.y - index.y);
-        const isPinching = pinchDist < 0.055;
+        // Rotasi & Zoom
+        const palm = landmarks[9];
+        targetRotY = (0.5 - palm.x) * Math.PI * 2.8;
+        targetRotX = (palm.y - 0.5) * Math.PI * 2.2;
 
-        handCursor = { x: midX, y: midY, isPinching, active: true };
+        const pinchDist = Math.hypot(landmarks[4].x - landmarks[8].x, landmarks[4].y - landmarks[8].y);
+        targetScale = Math.max(0.55, Math.min(2.1, pinchDist * 9.5));
 
-        // Logika Mengambil & Menggeser Atom
-        if (isPinching) {
-          if (!grabbedAtom) {
-            // Cari atom bebas terdekat dari kursor jari
-            for (let atom of atoms) {
-              if (!atom.bonded) {
-                const info = ATOM_TYPES[atom.type];
-                if (Math.hypot(atom.x - midX, atom.y - midY) < info.radius + 25) {
-                  grabbedAtom = atom;
-                  break;
-                }
-              }
+        // Gestur Jari (Buka 5 = Bedah, Kepal 0 = Satukan, 1-4 = Sorot bagian)
+        const now = Date.now();
+        if (now - lastGestureTime > 450) {
+          const fingers = countExtendedFingers(landmarks);
+
+          if (fingers === 5 && !isExploded) {
+            toggleExplode(true);
+            lastGestureTime = now;
+          } else if (fingers === 0 && isExploded) {
+            toggleExplode(false);
+            selectPart(0);
+            lastGestureTime = now;
+          } else if (fingers >= 1 && fingers <= 4 && pinchDist > 0.08) {
+            if (selectedPartIdx !== fingers) {
+              selectPart(fingers);
+              lastGestureTime = now;
             }
           }
-          if (grabbedAtom) {
-            grabbedAtom.x += (midX - grabbedAtom.x) * 0.35;
-            grabbedAtom.y += (midY - grabbedAtom.y) * 0.35;
-            checkChemicalReaction();
-          }
-        } else {
-          grabbedAtom = null;
         }
-      } else {
-        handCursor.active = false;
-        grabbedAtom = null;
       }
+      canvasCtx.restore();
     });
 
     const cameraUtils = new Camera(videoElement, {
       onFrame: async () => { await hands.send({ image: videoElement }); },
-      width: 640,
-      height: 480
+      width: 640, height: 480
     });
     cameraUtils.start();
 
     // ==========================================
-    // RENDER LOOP CANVAS
+    // 6. ANIMATION LOOP (60 FPS)
     // ==========================================
-    function draw() {
-      ctx.clearRect(0, 0, width, height);
+    function animate() {
+      requestAnimationFrame(animate);
 
-      // Gambar Grid Latar Belakang Lab
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
-      ctx.lineWidth = 1;
-      const gridSize = 40;
-      for (let x = 0; x < width; x += gridSize) {
-        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
-      }
-      for (let y = 0; y < height; y += gridSize) {
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
-      }
+      rootGroup.rotation.x = THREE.MathUtils.lerp(rootGroup.rotation.x, targetRotX, 0.1);
+      rootGroup.rotation.y = THREE.MathUtils.lerp(rootGroup.rotation.y, targetRotY, 0.1);
 
-      // Gambar Garis Ikatan Kimia Antar Atom yang Sudah Bereaksi
-      const bondedAtoms = atoms.filter(a => a.bonded);
-      if (bondedAtoms.length >= 2) {
-        ctx.strokeStyle = '#34d399';
-        ctx.lineWidth = 8;
-        for (let i = 0; i < bondedAtoms.length; i++) {
-          for (let j = i + 1; j < bondedAtoms.length; j++) {
-            const dist = Math.hypot(bondedAtoms[i].x - bondedAtoms[j].x, bondedAtoms[i].y - bondedAtoms[j].y);
-            if (dist < 90) {
-              ctx.beginPath();
-              ctx.moveTo(bondedAtoms[i].x, bondedAtoms[i].y);
-              ctx.lineTo(bondedAtoms[j].x, bondedAtoms[j].y);
-              ctx.stroke();
-            }
-          }
-        }
-      }
+      const s = THREE.MathUtils.lerp(rootGroup.scale.x, targetScale, 0.1);
+      rootGroup.scale.set(s, s, s);
 
-      // Gambar Semua Atom
-      for (let atom of atoms) {
-        const info = ATOM_TYPES[atom.type];
+      // Animasi halus perpindahan posisi saat Mode Bedah (Exploded View)
+      activeParts.forEach((pObj) => {
+        const targetPos = isExploded ? pObj.expPos : pObj.basePos;
+        pObj.group.position.x = THREE.MathUtils.lerp(pObj.group.position.x, targetPos[0], 0.08);
+        pObj.group.position.y = THREE.MathUtils.lerp(pObj.group.position.y, targetPos[1], 0.08);
+        pObj.group.position.z = THREE.MathUtils.lerp(pObj.group.position.z, targetPos[2], 0.08);
 
-        // Efek melayang pelan jika tidak sedang dipegang
-        if (!atom.bonded && atom !== grabbedAtom) {
-          atom.y += Math.sin(Date.now() * 0.002 + atom.id) * 0.3;
+        // Animasi khusus belah atas-bawah (Coronavirus)
+        if (pObj.splitY && pObj.group.userData.topDome) {
+          const ty = isExploded ? pObj.splitY : 0;
+          pObj.group.userData.topDome.position.y = THREE.MathUtils.lerp(pObj.group.userData.topDome.position.y, ty, 0.08);
+          pObj.group.userData.botDome.position.y = THREE.MathUtils.lerp(pObj.group.userData.botDome.position.y, -ty, 0.08);
         }
 
-        // Glow efek jika sedang dipegang
-        if (atom === grabbedAtom) {
-          ctx.beginPath();
-          ctx.arc(atom.x, atom.y, info.radius + 10, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
-          ctx.fill();
+        // Animasi khusus belah kiri-kanan (Bakteri)
+        if (pObj.splitX && pObj.group.userData.leftHalf) {
+          const tx = isExploded ? pObj.splitX : 0;
+          pObj.group.userData.leftHalf.position.x = THREE.MathUtils.lerp(pObj.group.userData.leftHalf.position.x, -tx, 0.08);
+          pObj.group.userData.rightHalf.position.x = THREE.MathUtils.lerp(pObj.group.userData.rightHalf.position.x, tx, 0.08);
         }
 
-        // Lingkaran Inti Atom
-        ctx.beginPath();
-        ctx.arc(atom.x, atom.y, info.radius, 0, Math.PI * 2);
-        ctx.fillStyle = info.color;
-        ctx.fill();
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = atom.bonded ? '#34d399' : '#ffffff';
-        ctx.stroke();
-
-        // Simbol Unsur (H, O, C)
-        ctx.fillStyle = info.textColor;
-        ctx.font = 'bold 22px Segoe UI, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(info.symbol, atom.x, atom.y);
-      }
-
-      // Gambar Partikel Reaksi
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.alpha -= 0.02;
-        if (p.alpha <= 0) {
-          particles.splice(i, 1);
-          continue;
+        // Animasi khusus mekar (Spike Corona)
+        if (pObj.expScale) {
+          const ts = isExploded ? pObj.expScale : 1.0;
+          const curS = THREE.MathUtils.lerp(pObj.group.scale.x, ts, 0.08);
+          pObj.group.scale.set(curS, curS, curS);
         }
-        ctx.globalAlpha = p.alpha;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
-        ctx.fillStyle = p.color;
-        ctx.fill();
-        ctx.globalAlpha = 1;
-      }
+      });
 
-      // Gambar Kursor Jari Pengguna
-      if (handCursor.active) {
-        ctx.beginPath();
-        ctx.arc(handCursor.x, handCursor.y, handCursor.isPinching ? 12 : 20, 0, Math.PI * 2);
-        ctx.strokeStyle = handCursor.isPinching ? '#34d399' : '#38bdf8';
-        ctx.lineWidth = 3;
-        ctx.stroke();
-
-        if (handCursor.isPinching) {
-          ctx.fillStyle = 'rgba(52, 211, 153, 0.4)';
-          ctx.fill();
-        }
-      }
-
-      requestAnimationFrame(draw);
+      renderer.render(scene, camera);
     }
-    draw();
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
   </script>
 </body>
 </html>
